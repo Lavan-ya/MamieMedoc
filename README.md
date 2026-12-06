@@ -1,10 +1,10 @@
 # MamieMédoc
 
-> Snap the prescription once; every pill Mamie takes grows her plant, and every low stock gets one family member to pick it up.
+> Scan the prescription once. Mamie confirms each dose with one big button, and when stock runs low, one family member takes charge of the refill.
 
-MamieMédoc is a web app that keeps an elderly person and her family connected around her daily medication. Mamie confirms each dose with one big button; her family sees that she took it and steps in before her stock runs out.
+MamieMédoc is a web app that keeps an elderly person and her family connected around her daily medication. Mamie confirms each dose with one big button. Her family sees that she took it and steps in before her stock runs out.
 
-**Status:** learning project, built in 3 days by a team of 2 with Claude writing most of the code. Demo with **invented data only**. Not a medical device and not for real patients.
+**Status:** built in 3 days by a team of 2 with an agentic workflow. Demo with **invented data only**.
 
 ---
 
@@ -12,95 +12,102 @@ MamieMédoc is a web app that keeps an elderly person and her family connected a
 
 ### For Mamie (the elderly user)
 
-- **Dose reminder**: a large full-screen reminder at dose time with the medicine name and dose, repeated if not confirmed.
-- **One big button**: "J'ai pris mon médicament" confirms the dose and updates the stock.
-- **Growing plant**: grows one stage for each day all doses were confirmed. It never shrinks.
+- **Dose reminder**: a large full-screen reminder at dose time with the medicine name and dose. She can tap "Remind me in 15 minutes" up to 3 times, then she gets one last reminder. If she still does not take it, the family is told the dose was missed.
+- **One big button**: "I have taken my medicine" confirms the dose and updates the stock.
 - **Refill message**: shows which family member is bringing the medicine and when.
-- **Emergency button**: a pop-up with each family member's name, number and a call button.
-- **Spoken reminder** _(optional)_: reads the reminder out loud.
+- **Emergency button**: a pop-up with each family member's name, number and a call button, in the order the family chose.
+- **Spoken reminder**: reads the reminder out loud.
 
 ### For the family
 
-- **Family space**: a family member creates Mamie's account and adds other family members.
-- **Prescription scan (AI)**: photo of a printed or handwritten ordonnance; the AI extracts each medicine, dose, times of day and duration.
+- **Family space**: a family member creates Mamie's account and adds the other family members.
+- **Prescription scan (AI)**: a photo of a printed or handwritten prescription. The AI extracts each medicine, its dose and the times of day.
 - **Review pop-up**: the family checks and corrects what the AI read, confirms the pills on hand, then saves. The daily schedule is built automatically.
-- **BDPM check**: every extracted medicine is matched against the official French medicines database.
-- **Family dashboard**: today's doses, the last 7 days, days of stock left, the plant and the prescription details.
-- **"Je m'en occupe"**: when stock is low, one family member takes charge of the refill and everyone sees it.
+- **Family dashboard**: today's doses, the last 7 days, days of stock left and the prescription details.
+- **Refill**: when stock is low, one family member taps "I'll take care of it" and chooses when they will pick it up. Everyone sees it. After the pick-up they enter the doses in the new box and the stock is updated.
 
 ---
 
 ## How it works
 
-1. A family member creates the family space and adds Mamie and the family.
-2. They photograph the prescription. The AI reads it and each medicine is checked against BDPM.
+1. A family member creates the family space and adds Mamie and the other family members.
+2. They photograph the prescription. The AI reads it.
 3. They review, fix and save. The app creates the dose schedule.
-4. At dose time, Mamie's screen shows a reminder. She taps the big button; the plant grows and the stock goes down.
+4. At dose time, Mamie's screen shows a reminder. She taps the big button and the stock goes down.
 5. When stock falls below the alert threshold, a refill alert appears for everyone.
-6. One family member taps "Je m'en occupe". Mamie sees who is coming.
+6. One family member taps "I'll take care of it" and picks a time. Mamie and the rest of the family see who is bringing the medicine.
+7. After the pick-up, they tap "Mark as picked up" and enter the doses in the new box.
 
 ---
 
 ## Tech stack
 
-| Part            | Choice                                                   |
-| --------------- | -------------------------------------------------------- |
-| Web app         | Next.js (React pages and server routes) — TODO: confirm  |
-| Database        | SQLite with Prisma — TODO: confirm                       |
-| AI extraction   | Claude API with image input, called only from the server |
-| Medicine check  | BDPM file (`CIS_bdpm.txt`) loaded into a local table     |
-| Design          | Google Stitch                                            |
-| Installable app | PWA (manifest and service worker)                        |
+| Part          | Choice                                                      |
+| ------------- | ----------------------------------------------------------- |
+| Web app       | Next.js (React) in `my-app/`                                |
+| API           | NestJS in `api/`                                            |
+| Database      | PostgreSQL with Prisma                                      |
+| AI extraction | Claude API with image input, called only from the API       |
+| Reminders     | Web push notifications and a service worker                 |
+| Design        | Google Stitch                                               |
 
-The browser never calls the AI or reads the BDPM file directly; it only calls the app's server routes. The API key stays on the server.
+The browser never calls the AI directly. It only calls the API, and the Claude API key stays on the API side.
 
 ---
 
 ## Getting started
 
-> TODO: update these commands once the project is set up.
-
 ### Prerequisites
 
-- Node.js (TODO: version)
+- Node.js v24.5.0
+- A PostgreSQL database
 - A Claude API key
 
 ### Setup
 
 ```bash
-git clone TODO-repo-url
-cd mamiemedoc
+git clone https://github.com/Lavan-ya/MamieMedoc.git
+cd MamieMedoc
+
+# 1. API (http://localhost:4000)
+cd api
 npm install
-cp .env.example .env        # then add your API key
-npx prisma migrate dev      # create the database
+cp .env.example .env        # then fill in DATABASE_URL, DIRECT_URL and ANTHROPIC_API_KEY
+npx prisma migrate dev      # create the tables
 npm run seed                # load the invented demo family
-npm run dev                 # open http://localhost:3000
+npm run start:dev
+
+# 2. Web app (http://localhost:3000), in a second terminal
+cd my-app
+npm install
+npm run dev
 ```
+
+To try the app without calling Claude, start the API with `PRESCRIPTION_EXTRACTOR=mock`. It then returns a fixed sample prescription.
 
 ### Environment variables
 
-| Name                | Purpose                                                      |
-| ------------------- | ------------------------------------------------------------ |
-| `ANTHROPIC_API_KEY` | Claude API key for prescription extraction. Never commit it. |
-| `DATABASE_URL`      | SQLite file path, e.g. `file:./dev.db`                       |
-
-### Load the BDPM medicines list
-
-1. Download the medicines file (`CIS_bdpm.txt`) from the [BDPM download page](https://base-donnees-publique.medicaments.gouv.fr/index.php/telechargement).
-2. Put it in `data/`.
-3. Run `npm run bdpm:import` (TODO: confirm script name).
-
-The file is tab-separated with no header row. If its encoding causes problems, use the [monthly CSV conversion on data.gouv.fr](https://www.data.gouv.fr/datasets/base-de-donnees-publique-des-medicaments-en-csv-conversion-mensuelle).
+| Variable                                    | Used by | Purpose                                        |
+| ------------------------------------------- | ------- | ---------------------------------------------- |
+| `DATABASE_URL`, `DIRECT_URL`                | API     | PostgreSQL connection                          |
+| `ANTHROPIC_API_KEY`                         | API     | Prescription scan                              |
+| `PRESCRIPTION_EXTRACTOR`                    | API     | Set to `mock` to skip the Claude call          |
+| `FRONTEND_URL`                              | API     | Allowed web app address (default `http://localhost:3000`) |
+| `PORT`                                      | API     | API port (default `4000`)                      |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | API | Push notifications            |
+| `NEXT_PUBLIC_API_URL`                       | Web app | Address of the API                             |
 
 ---
 
 ## Demo walkthrough (about 5 minutes)
 
-1. Create "Famille Martin" with Mamie Jeanne and one family member.
-2. Upload the handwritten test prescription. Show the AI result and BDPM badges, fix one field, save.
-3. Open Mamie's screen. The reminder appears; tap the big button and watch the plant grow.
-4. Open the family dashboard: the dose is taken, stock shows days left.
-5. Use the "Passer à la prochaine prise" demo button until the low-stock alert appears. Tap "Je m'en occupe" with "jeudi".
+Run `npm run reset:demo` in `api/` first. It clears the medicines, prescriptions, doses and refills of the demo patient (Jeanne Dupont) and recreates three medicines with a few days of history. Her family profiles and logins are kept. Use `-- --dry-run` to see what it would delete. If the database is shared, tell the team before running it.
+
+1. Sign in with the demo account (set `DEMO_EMAIL` and `DEMO_PASSWORD` in the API `.env`, or use the defaults in `api/src/auth/auth.service.ts`) and open Jeanne's family.
+2. Upload the handwritten test prescription (`Sample_Prescription.png`). Show the AI result, fix one field, save.
+3. Open Mamie's screen. The reminder appears; tap "I have taken my medicine".
+4. Open the family dashboard: the dose is taken and the stock shows the days left.
+5. When the stock is low, the refill alert appears. Choose a pick-up time and tap "I'll take care of it".
 6. Back on Mamie's screen, the refill message shows. End with the emergency pop-up.
 
 ---
@@ -115,51 +122,22 @@ On Android with Chrome, notifications work from the browser.
 
 ## Data model
 
-| Table        | Purpose                                                                       |
-| ------------ | ----------------------------------------------------------------------------- |
-| Household    | The family space                                                              |
-| Member       | Mamie and each family member (role, phone)                                    |
-| Prescription | The photo, the AI result, who confirmed it                                    |
-| Medication   | One row per medicine: dose, times, pills on hand, alert threshold, BDPM match |
-| DoseLog      | Every planned dose and whether it was taken                                   |
-| RefillTask   | Low-stock alert and who said "Je m'en occupe"                                 |
-| BdpmMedicine | The official medicines list                                                   |
-
-The plant is calculated from DoseLog; it has no table.
+| Table              | Purpose                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| Patient            | Mamie, the person being cared for                                                    |
+| FamilyMember       | Each family member: relation, phone, availability, call order                        |
+| Prescription       | The scanned photo, the AI result, its confidence and status                          |
+| Medication         | One row per medicine: dose, pills on hand, alert threshold, renewal date             |
+| ScheduleSlot       | One intake time of a medicine (for example 08:00)                                    |
+| DoseEvent          | Every planned dose: pending, taken or missed, and who confirmed it                   |
+| RefillRequest      | A family member taking charge of a refill, and when                                  |
+| PushSubscription   | The browser that receives Mamie's push reminders                                     |
 
 ---
 
 ## Limitations and privacy
 
-- **Invented data only.** Do not upload real prescriptions or real personal details. In France, storing real health data requires a certified health data host (HDS).
 - **The AI can misread a prescription**, especially handwriting. A family member must always review the result before saving.
 - **Not medical advice.** MamieMédoc does not replace a doctor or pharmacist.
-- Reminders are shown while the page is open; notifications with the app closed depend on the device (see iPhone section).
-
----
-
-## Not built yet
-
-- Real logins and invitations
-- SMS or phone-call reminders for phones without notifications
-- Doctor appointment reminders
-- Pharmacy stock checks
-
----
-
-## How we built it
-
-We used Claude to write most of the code, one feature at a time. For each step we asked Claude to plan, built only that step, asked it to explain every file it changed, tested it, and committed. What we learned is in [`NOTES.md`](NOTES.md).
-
----
-
-## Team
-
-TODO: names and roles
-
-## Credits
-
-- Medicine data: [Base de données publique des médicaments](https://base-donnees-publique.medicaments.gouv.fr) (ANSM, HAS, UNCAM), update of TODO-date. The licence requires citing the source and its update date.
-- UI designed with Google Stitch.
-
-## License
+- Reminders are shown while the page is open. Notifications with the app closed depend on the device (see the iPhone section).
+- Demo data is invented. Do not use the app for real patients.
